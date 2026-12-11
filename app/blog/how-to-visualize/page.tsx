@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { allPosts } from "../../../lib/series";
 
 const APP_STORE_URL = "https://apps.apple.com/app/imagym-ai-visualization/id6746975853";
 export const metadata: Metadata = { title: "How to build a useful visualization practice | Imagym", description: "A practical guide to using Imagym, writing a vivid future scene, and understanding the evidence behind mental imagery practice." };
@@ -37,6 +38,7 @@ export default function Article() {
       <p>If the session helps you see the situation more clearly, keep it. If it does not, narrow the scene and record again. The useful measure is whether the practice helps you prepare and act with more clarity, not how cinematic the picture feels.</p>
 
       <div className="sources"><h2>Studies and further reading</h2><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/21682867/">Schuster et al. (2011), Best practice for motor imagery: a systematic literature review</a></li><li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10933186/">Reinebo et al. (2024), Effects of psychological interventions to enhance athletic performance</a></li><li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12109254/">Zhang et al. (2025), The effects of imagery practice on athletes’ performance</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/38974480/">Mustile et al. (2024), Neural correlates of motor imagery and execution in real-world dynamic behavior</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/36618997/">Hurst and Boe (2023), Imagining the way forward: a review of contemporary motor imagery theory</a></li></ul></div>
+      <div className="series-nav"><h2>Go deeper: the evidence, one post at a time</h2><ul>{allPosts().map((p) => <li key={p.slug}><Link href={`/blog/how-to-visualize/${p.slug}`}>{p.title}</Link></li>)}</ul></div>
       <p><a className="button" href={APP_STORE_URL}>Start with one intention</a></p>
     </article></main>
     <footer className="footer shell"><Link className="brand" href="/">IMAGYM</Link><nav><Link href="/blog/how-to-visualize">Blog</Link><Link href="/contact">Contact</Link><Link href="/">Home</Link></nav><p>Made with intention by <a href="https://x.com/konrad_gnat">Konrad Gnat</a></p></footer></>;
