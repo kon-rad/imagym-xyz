@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import { createLimiter, parseCookies, safeEqual, signSession, verifyPassword, verifySession } from "./auth.mjs";
+import { createLimiter, parseCookies, signSession, verifyPassword, verifySession } from "./auth.mjs";
+import { isAllowedEmail } from "./allowlist.mjs";
 import { aggregate, buildEvents, newUsers, RANGES } from "./stats.mjs";
 
 const env = (k) => {
@@ -7,7 +8,6 @@ const env = (k) => {
   if (!v) { console.error(`missing env ${k}`); process.exit(1); }
   return v;
 };
-const USERNAME = env("ADMIN_USERNAME");
 const PASSWORD_HASH = env("ADMIN_PASSWORD_HASH");
 const SECRET = env("ADMIN_SESSION_SECRET");
 env("GOOGLE_APPLICATION_CREDENTIALS");
@@ -60,7 +60,8 @@ createServer(async (req, res) => {
     if (url.pathname === "/api/admin/login" && req.method === "POST") {
       if (ipLimiter.blocked(ip) || globalLimiter.blocked("all")) return send(res, 429, { error: "Too many attempts. Try again later." });
       let body; try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "bad request" }); }
-      const userOk = safeEqual(String(body.username ?? ""), USERNAME);
+      const email = String(body.username ?? "").trim().toLowerCase();
+      const userOk = isAllowedEmail(email);
       const passOk = verifyPassword(String(body.password ?? ""), PASSWORD_HASH); // always run, so timing does not reveal the username
       if (!(userOk && passOk)) {
         ipLimiter.fail(ip); globalLimiter.fail("all");
@@ -68,8 +69,8 @@ createServer(async (req, res) => {
         return send(res, 401, { error: "Wrong username or password." });
       }
       ipLimiter.reset(ip);
-      console.log(`login ok ip=${ip}`);
-      return send(res, 200, { ok: true }, { "Set-Cookie": cookie(signSession(SECRET, USERNAME, TTL), TTL) });
+      console.log(`login ok ip=${ip} user=${email}`);
+      return send(res, 200, { ok: true }, { "Set-Cookie": cookie(signSession(SECRET, email, TTL), TTL) });
     }
     if (url.pathname === "/api/admin/logout" && req.method === "POST") return send(res, 200, { ok: true }, { "Set-Cookie": cookie("", 0) });
     if (url.pathname === "/api/admin/session" && req.method === "GET") return authed(req) ? send(res, 200, { ok: true }) : send(res, 401, { error: "unauthorized" });

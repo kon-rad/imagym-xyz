@@ -81,3 +81,14 @@ test("newUsers filters by window, sorts newest first", () => {
   ], 7, now);
   assert.deepEqual(u.map((x) => x.username), ["b", "c"]);
 });
+
+import { ADMIN_EMAILS, isAllowedEmail } from "../src/allowlist.mjs";
+test("allowlist is exact, case-insensitive, trimmed", () => {
+  assert.ok(ADMIN_EMAILS.length >= 1);
+  assert.ok(isAllowedEmail(" KonradMGnat@Gmail.com "));
+  assert.ok(!isAllowedEmail("konradmgnat@gmail.com.evil.io"));
+  assert.ok(!isAllowedEmail("other@gmail.com"));
+  assert.ok(!isAllowedEmail(""));
+  assert.ok(!isAllowedEmail(undefined));
+  assert.ok(!isAllowedEmail("x", []));
+});
