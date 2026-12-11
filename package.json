@@ -9,6 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "marked": "^18.4.1",
     "next": "^15.5.22",
     "react": "19.0.0",
     "react-dom": "19.0.0"
