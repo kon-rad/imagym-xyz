@@ -166,7 +166,7 @@ function Login({ onDone }: { onDone: () => void }) {
     <main className="adm adm-login">
       <form onSubmit={submit} className="adm-card">
         <h1>Imagym admin</h1>
-        <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus /></label>
+        <label>Email<input type="email" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
         {error && <p className="adm-error" role="alert">{error}</p>}
         <button className="adm-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
