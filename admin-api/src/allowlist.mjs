@@ -1,10 +1,13 @@
-// The only accounts allowed to sign in to /admin. The username is the email address. All share the one
-// password whose hash is in the host env file. To add a person, add the address here and release.
-export const ADMIN_EMAILS = ["konradmgnat@gmail.com"];
+// The only accounts allowed to sign in to /admin. The username is the email address. All share the one password
+// whose hash is in the host env file. The list comes from ADMIN_EMAILS (comma separated) in that same file; an empty
+// or missing list allows nobody.
+export function parseEmails(value) {
+  return String(value ?? "").split(",").map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@"));
+}
 
-export function isAllowedEmail(input, list = ADMIN_EMAILS) {
+export function isAllowedEmail(input, list) {
   const e = String(input ?? "").trim().toLowerCase();
   let ok = false;
-  for (const a of list) if (a.toLowerCase() === e) ok = true;   // no early exit
+  for (const a of list) if (a === e) ok = true;   // no early exit
   return ok;
 }
