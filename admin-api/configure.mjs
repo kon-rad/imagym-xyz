@@ -1,4 +1,4 @@
-// Run on the host as root, once: sudo /usr/local/bin/node /srv/imagym-admin/current/configure.mjs
+// Run on the host as root, once: sudo /usr/local/bin/node /srv/imagym-admin/current/configure.mjs --emails a@x.com,b@y.org
 // Prompts for the shared admin password (no echo; the allowed emails are hardcoded in src/allowlist.mjs), writes /etc/imagym-admin/env (0640 root:imagym-admin) with a scrypt hash
 // and a fresh session secret, and checks the service-account file. Prints only the Firebase project id, never a secret.
 import { execFileSync } from "node:child_process";
@@ -45,7 +45,11 @@ const pw2 = await ask("Repeat password: ", true);
 if (pw.length < 14) { console.error("Password too short."); process.exit(1); }
 if (pw !== pw2) { console.error("Passwords differ."); process.exit(1); }
 
+const ei = process.argv.indexOf("--emails");
+const emails = ei > 0 ? process.argv[ei + 1] : "";
+if (!/^[^\s,@]+@[^\s,@]+(,[^\s,@]+@[^\s,@]+)*$/.test(emails || "")) { console.error("Pass the admin emails: --emails a@x.com,b@y.org"); process.exit(1); }
 const body = [
+  `ADMIN_EMAILS=${emails}`,
   `ADMIN_PASSWORD_HASH=${hashPassword(pw)}`,
   `ADMIN_SESSION_SECRET=${randomBytes(32).toString("hex")}`,
   `GOOGLE_APPLICATION_CREDENTIALS=${KEY}`,

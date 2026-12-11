@@ -82,13 +82,15 @@ test("newUsers filters by window, sorts newest first", () => {
   assert.deepEqual(u.map((x) => x.username), ["b", "c"]);
 });
 
-import { ADMIN_EMAILS, isAllowedEmail } from "../src/allowlist.mjs";
-test("allowlist is exact, case-insensitive, trimmed", () => {
-  assert.ok(ADMIN_EMAILS.length >= 1);
-  assert.ok(isAllowedEmail(" KonradMGnat@Gmail.com "));
-  assert.ok(!isAllowedEmail("konradmgnat@gmail.com.evil.io"));
-  assert.ok(!isAllowedEmail("other@gmail.com"));
-  assert.ok(!isAllowedEmail(""));
-  assert.ok(!isAllowedEmail(undefined));
-  assert.ok(!isAllowedEmail("x", []));
+import { isAllowedEmail, parseEmails } from "../src/allowlist.mjs";
+test("allowlist parses the comma list and matches exactly", () => {
+  const list = parseEmails(" A@x.com, b@y.org ,,notanemail, ");
+  assert.deepEqual(list, ["a@x.com", "b@y.org"]);
+  assert.ok(isAllowedEmail(" A@X.com ", list));
+  assert.ok(isAllowedEmail("b@y.org", list));
+  assert.ok(!isAllowedEmail("a@x.com.evil.io", list));
+  assert.ok(!isAllowedEmail("", list));
+  assert.ok(!isAllowedEmail(undefined, list));
+  assert.ok(!isAllowedEmail("a@x.com", parseEmails("")));
+  assert.deepEqual(parseEmails(undefined), []);
 });

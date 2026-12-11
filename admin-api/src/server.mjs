@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createLimiter, parseCookies, signSession, verifyPassword, verifySession } from "./auth.mjs";
-import { isAllowedEmail } from "./allowlist.mjs";
+import { isAllowedEmail, parseEmails } from "./allowlist.mjs";
 import { aggregate, buildEvents, newUsers, RANGES } from "./stats.mjs";
 
 const env = (k) => {
@@ -11,6 +11,8 @@ const env = (k) => {
 const PASSWORD_HASH = env("ADMIN_PASSWORD_HASH");
 const SECRET = env("ADMIN_SESSION_SECRET");
 env("GOOGLE_APPLICATION_CREDENTIALS");
+const EMAILS = parseEmails(env("ADMIN_EMAILS"));
+if (EMAILS.length === 0) { console.error("ADMIN_EMAILS has no valid address"); process.exit(1); }
 if (SECRET.length < 32) { console.error("ADMIN_SESSION_SECRET too short"); process.exit(1); }
 const PORT = Number(process.env.PORT || 8091);
 const ORIGIN = process.env.ADMIN_ORIGIN || "https://imagym.xyz";
@@ -61,7 +63,7 @@ createServer(async (req, res) => {
       if (ipLimiter.blocked(ip) || globalLimiter.blocked("all")) return send(res, 429, { error: "Too many attempts. Try again later." });
       let body; try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "bad request" }); }
       const email = String(body.username ?? "").trim().toLowerCase();
-      const userOk = isAllowedEmail(email);
+      const userOk = isAllowedEmail(email, EMAILS);
       const passOk = verifyPassword(String(body.password ?? ""), PASSWORD_HASH); // always run, so timing does not reveal the username
       if (!(userOk && passOk)) {
         ipLimiter.fail(ip); globalLimiter.fail("all");
@@ -93,4 +95,4 @@ createServer(async (req, res) => {
     console.error("request failed", err?.code || "", err?.message || err);
     return send(res, 500, { error: "server error" });
   }
-}).listen(PORT, "127.0.0.1", () => console.log(`imagym-admin-api listening on 127.0.0.1:${PORT}`));
+}).listen(PORT, "127.0.0.1", () => console.log(`imagym-admin-api listening on 127.0.0.1:${PORT} (${EMAILS.length} admin email(s))`));
