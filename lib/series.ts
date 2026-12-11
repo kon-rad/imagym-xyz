@@ -15,7 +15,8 @@ function parse(kind: Kind, file: string): Post {
   // Series files carry a metadata block between the title and the first rule; guides go straight from title to body.
   const afterTitle = raw.slice(raw.indexOf("\n", raw.indexOf("# ")) + 1);
   const body = (kind === "series" ? afterTitle.slice(afterTitle.indexOf("\n---\n") + 5) : afterTitle).trim();
-  const firstPara = body.split("\n\n").find((p) => p && !p.startsWith("#"))!;
+  const paras = body.split("\n\n").filter((p) => p && !p.startsWith("#"));
+  const firstPara = paras.find((p) => p.length >= 80) ?? paras[0];
   const description = firstPara.replace(/[*_`]/g, "").slice(0, 200).trim();
   const words = body.split(/\s+/).length;
   const href = kind === "series" ? `/blog/how-to-visualize/${slug}` : `/blog/${slug}`;
