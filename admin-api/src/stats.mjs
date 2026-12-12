@@ -1,6 +1,7 @@
 // Pure aggregation. Input rows are plain objects with Date fields; no Firestore types.
 export const RANGES = [7, 30, 60, 90];
 const DAY = 86400000;
+export const METRIC_TYPES = ["signups", "visualizations", "minutesCreated", "intentions", "plays", "minutesListened"];
 
 export const dayKey = (d) => d.toISOString().slice(0, 10);
 const startOfUtcDay = (d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -53,23 +54,49 @@ export function newUsers(users, days, now = new Date(), limit = 200) {
     .map((u) => ({ username: u.username || "", email: u.email || "", createdAt: u.createdAt.toISOString() }));
 }
 
-// Turn raw rows into events.
+// Turn raw rows into events. Each event carries the uid of the user who did it.
 export function buildEvents({ users, intentions, calls, listens }) {
   const events = [];
-  for (const u of users) if (u.createdAt) events.push({ type: "signups", at: u.createdAt });
-  for (const i of intentions) if (i.createdAt) events.push({ type: "intentions", at: i.createdAt });
+  for (const u of users) if (u.createdAt) events.push({ type: "signups", at: u.createdAt, uid: u.uid });
+  for (const i of intentions) if (i.createdAt) events.push({ type: "intentions", at: i.createdAt, uid: i.userId });
   for (const c of calls) {
     for (const v of c.visualizations) {
       const at = v.createdAt || c.startTime;
       if (!at) continue;
-      events.push({ type: "visualizations", at });
-      if (typeof v.duration === "number" && v.duration > 0) events.push({ type: "minutesCreated", at, value: v.duration / 60 });
+      events.push({ type: "visualizations", at, uid: c.userId, value: typeof v.duration === "number" && v.duration > 0 ? v.duration / 60 : undefined });
+      if (typeof v.duration === "number" && v.duration > 0) events.push({ type: "minutesCreated", at, uid: c.userId, value: v.duration / 60 });
     }
   }
   for (const l of listens) {
     if (!l.createdAt) continue;
-    if (l.kind === "play") events.push({ type: "plays", at: l.createdAt });
-    else if (l.kind === "listen" && l.seconds > 0) events.push({ type: "minutesListened", at: l.createdAt, value: Math.min(l.seconds, 3600) / 60 });
+    if (l.kind === "play") events.push({ type: "plays", at: l.createdAt, uid: l.userId });
+    else if (l.kind === "listen" && l.seconds > 0) events.push({ type: "minutesListened", at: l.createdAt, uid: l.userId, value: Math.min(l.seconds, 3600) / 60 });
   }
   return events;
+}
+
+// Rows behind one chart: every event of one type inside the window, newest first, with who did it.
+// Intention titles are private writing and are never included.
+export function eventRows(events, directory, type, days, now = new Date(), limit = 2000) {
+  if (!METRIC_TYPES.includes(type)) return null;
+  const { start, end } = windowBounds(days, now);
+  const rows = events
+    .filter((e) => e.type === type && e.at instanceof Date && e.at >= start && e.at < end)
+    .sort((a, b) => b.at - a.at);
+  return {
+    type,
+    days,
+    total: rows.length,
+    truncated: rows.length > limit,
+    rows: rows.slice(0, limit).map((e) => {
+      const u = directory.get(e.uid) || {};
+      return {
+        at: e.at.toISOString(),
+        uid: e.uid || "",
+        username: u.username || "",
+        email: u.email || "",
+        value: typeof e.value === "number" ? Math.round(e.value * 10) / 10 : null,
+      };
+    }),
+  };
 }
