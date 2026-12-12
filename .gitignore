@@ -8,3 +8,4 @@ next-env.d.ts
 .DS_Store
 out/
 /admin-api/node_modules
+firebase-service-account.json

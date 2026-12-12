@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import BarChart from "./BarChart";
 
 type Totals = { signups: number; visualizations: number; minutesCreated: number; intentions: number; plays: number; minutesListened: number };
@@ -16,6 +16,10 @@ type Stats = {
   loadedAt: string;
   listenTracking: boolean;
 };
+
+type Row = { at: string; uid: string; username: string; email: string; value: number | null };
+type Rows = { rows: Row[]; total: number; truncated: boolean };
+type Detail = { key: keyof Totals; date: string | null };
 
 const RANGES = [7, 30, 60, 90] as const;
 
@@ -42,6 +46,13 @@ export default function AdminApp() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const detailRef = useRef<HTMLElement | null>(null);
+
+  function openDetail(key: keyof Totals, date: string | null) {
+    setDetail({ key, date });
+    setTimeout(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
 
   const load = useCallback(async (d: number, refresh = false) => {
     setLoading(true);
@@ -84,7 +95,7 @@ export default function AdminApp() {
         <div className="adm-actions">
           <div role="tablist" aria-label="Date range" className="adm-tabs">
             {RANGES.map((r) => (
-              <button key={r} role="tab" aria-selected={days === r} className={days === r ? "on" : ""} onClick={() => { setDays(r); load(r); }}>
+              <button key={r} role="tab" aria-selected={days === r} className={days === r ? "on" : ""} onClick={() => { setDays(r); setDetail(null); load(r); }}>
                 {r} days
               </button>
             ))}
@@ -108,10 +119,17 @@ export default function AdminApp() {
                 <h2>{m.label}</h2>
                 <p className="adm-big">{fmt(stats.totals[m.key])}{m.unit ? <span> {m.unit}</span> : null}</p>
                 <p className="adm-muted">{delta(stats.totals[m.key], stats.previous[m.key])} vs previous {stats.days} days ({fmt(stats.previous[m.key])})</p>
-                <BarChart data={stats.series.map((d) => ({ date: d.date, value: d[m.key] }))} label={m.label} unit={m.unit} />
+                <BarChart data={stats.series.map((d) => ({ date: d.date, value: d[m.key] }))} label={m.label} unit={m.unit} selected={detail?.key === m.key ? detail.date : null} onSelect={(date) => openDetail(m.key, date)} />
+                <button className="adm-link" onClick={() => openDetail(m.key, null)}>Show details</button>
               </article>
             ))}
           </section>
+
+          {detail && (
+            <section ref={detailRef} className="adm-card adm-users" aria-label="Details">
+              <DetailTable key={`${detail.key}-${days}`} days={days} detail={detail} label={METRICS.find((m) => m.key === detail.key)!.label} unit={METRICS.find((m) => m.key === detail.key)?.unit} onDate={(date) => setDetail({ key: detail.key, date })} onClose={() => setDetail(null)} onExpired={() => setState("out")} />
+            </section>
+          )}
 
           <section className="adm-card adm-users">
             <h2>New accounts ({stats.newUsers.length}{stats.newUsers.length === 200 ? "+" : ""})</h2>
@@ -137,6 +155,64 @@ export default function AdminApp() {
         </>
       )}
     </main>
+  );
+}
+
+const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
+
+function DetailTable({ days, detail, label, unit, onDate, onClose, onExpired }: { days: number; detail: Detail; label: string; unit?: string; onDate: (d: string | null) => void; onClose: () => void; onExpired: () => void }) {
+  const [data, setData] = useState<Rows | null>(null);
+  const [error, setError] = useState("");
+  const expired = useRef(onExpired);
+  expired.current = onExpired;
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/events?days=${days}&type=${detail.key}`, { credentials: "same-origin" })
+      .then(async (r) => {
+        if (r.status === 401) { expired.current(); return; }
+        if (!r.ok) throw new Error("The server could not load the details.");
+        const body = (await r.json()) as Rows;
+        if (live) setData(body);
+      })
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Request failed."));
+    return () => { live = false; };
+  }, [days, detail.key]);
+
+  const rows = data ? (detail.date ? data.rows.filter((r) => r.at.slice(0, 10) === detail.date) : data.rows) : [];
+  const showValue = !!unit;
+
+  return (
+    <>
+      <div className="adm-detail-head">
+        <h2>{label}: {detail.date ? detail.date : `last ${days} days`} ({data ? rows.length : "…"})</h2>
+        <div className="adm-actions">
+          {detail.date && <button className="adm-ghost" onClick={() => onDate(null)}>Show all {days} days</button>}
+          <button className="adm-ghost" onClick={onClose}>Close</button>
+        </div>
+      </div>
+      {error && <p className="adm-error" role="alert">{error}</p>}
+      {!data && !error && <p className="adm-muted">Loading details…</p>}
+      {data && rows.length === 0 && <p className="adm-muted">Nothing happened {detail.date ? "on this day" : "in this range"}.</p>}
+      {data && rows.length > 0 && (
+        <div className="adm-scroll">
+          <table>
+            <thead><tr><th>Time (UTC)</th><th>Username</th><th>Email</th>{showValue && <th>{unit === "min" ? "Minutes" : unit}</th>}</tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td>{when(r.at)}</td>
+                  <td>{r.username || <span className="adm-muted">{r.uid ? "unknown" : "none"}</span>}</td>
+                  <td>{r.email || <span className="adm-muted">none</span>}</td>
+                  {showValue && <td>{r.value ?? ""}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data?.truncated && <p className="adm-muted">Showing the newest {data.rows.length} of {data.total}.</p>}
+    </>
   );
 }
 

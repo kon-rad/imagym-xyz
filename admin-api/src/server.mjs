@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createLimiter, parseCookies, signSession, verifyPassword, verifySession } from "./auth.mjs";
 import { isAllowedEmail, parseEmails } from "./allowlist.mjs";
-import { aggregate, buildEvents, newUsers, RANGES } from "./stats.mjs";
+import { aggregate, buildEvents, eventRows, newUsers, RANGES } from "./stats.mjs";
 
 const env = (k) => {
   const v = process.env[k];
@@ -89,6 +89,14 @@ createServer(async (req, res) => {
         loadedAt: d.loadedAt.toISOString(),
         listenTracking: d.listens.length > 0,
       });
+    }
+    if (url.pathname === "/api/admin/events" && req.method === "GET") {
+      if (!authed(req)) return send(res, 401, { error: "unauthorized" });
+      const days = Number(url.searchParams.get("days") || 30);
+      if (!RANGES.includes(days)) return send(res, 400, { error: `days must be one of ${RANGES.join(", ")}` });
+      const d = await data(false);
+      const out = eventRows(buildEvents(d), d.directory, String(url.searchParams.get("type") || ""), days, new Date());
+      return out ? send(res, 200, out) : send(res, 400, { error: "unknown type" });
     }
     return send(res, 404, { error: "not found" });
   } catch (err) {

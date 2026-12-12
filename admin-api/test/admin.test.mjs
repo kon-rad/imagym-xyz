@@ -94,3 +94,24 @@ test("allowlist parses the comma list and matches exactly", () => {
   assert.ok(!isAllowedEmail("a@x.com", parseEmails("")));
   assert.deepEqual(parseEmails(undefined), []);
 });
+
+test("eventRows lists who did what, newest first, and rejects unknown types", async () => {
+  const { eventRows } = await import("../src/stats.mjs");
+  const now = d("2026-12-12T12:00:00Z");
+  const dir = new Map([["u1", { username: "ann", email: "ann@x.io" }]]);
+  const ev = [
+    { type: "intentions", at: d("2026-12-10T08:00:00Z"), uid: "u1" },
+    { type: "intentions", at: d("2026-12-11T09:30:00Z"), uid: "ghost" },
+    { type: "intentions", at: d("2026-10-01T00:00:00Z"), uid: "u1" },
+    { type: "visualizations", at: d("2026-12-11T09:30:00Z"), uid: "u1", value: 2.55 },
+  ];
+  const out = eventRows(ev, dir, "intentions", 7, now);
+  assert.equal(out.total, 2);
+  assert.equal(out.rows[0].uid, "ghost");
+  assert.equal(out.rows[0].username, "");
+  assert.equal(out.rows[1].email, "ann@x.io");
+  assert.equal(out.rows[1].value, null);
+  assert.equal(eventRows(ev, dir, "visualizations", 7, now).rows[0].value, 2.6);
+  assert.equal(eventRows(ev, dir, "nope", 7, now), null);
+  assert.equal(eventRows(ev, dir, "intentions", 7, now, 1).truncated, true);
+});
