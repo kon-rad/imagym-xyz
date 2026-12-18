@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createInferenceHandler } from "./inference.mjs";
 import { createLimiter, parseCookies, signSession, verifyPassword, verifySession } from "./auth.mjs";
 import { isAllowedEmail, parseEmails } from "./allowlist.mjs";
 import { aggregate, buildEvents, eventRows, newUsers, RANGES } from "./stats.mjs";
@@ -21,7 +22,8 @@ const TTL = 8 * 3600;
 const CACHE_MS = 10 * 60 * 1000;
 const REFRESH_MIN_MS = 60 * 1000;
 
-const { loadAll } = await import("./data.mjs");
+const { loadAll, verifyInferenceToken } = await import("./data.mjs");
+const inference = createInferenceHandler({ verifyToken: verifyInferenceToken, apiKey: process.env.TOGETHER_API_KEY });
 const ipLimiter = createLimiter(5);
 const globalLimiter = createLimiter(30);
 let cache = null;
@@ -58,6 +60,8 @@ createServer(async (req, res) => {
       if (origin && origin !== ORIGIN) return send(res, 403, { error: "forbidden" });
       if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, { error: "json only" });
     }
+
+    if (url.pathname.startsWith("/api/inference/")) return await inference(req, res, url.pathname);
 
     if (url.pathname === "/api/admin/login" && req.method === "POST") {
       if (ipLimiter.blocked(ip) || globalLimiter.blocked("all")) return send(res, 429, { error: "Too many attempts. Try again later." });

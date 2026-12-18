@@ -6,6 +6,8 @@ const DAY = 86400000;
 let app;
 const init = () => (app ??= initializeApp({ credential: applicationDefault() }));
 
+export const verifyInferenceToken = (token) => getAuth(init()).verifyIdToken(token, true);
+
 const toDate = (v) => {
   if (!v) return null;
   if (typeof v.toDate === "function") return v.toDate();
